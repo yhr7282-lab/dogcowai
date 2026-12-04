@@ -331,3 +331,17 @@ main:not(.show-read) .is-read { display: none; }
 .item.slide + .item.slide { border-top: 0; }
 .rank { margin-bottom: 4px; font-size: var(--fs-s); font-weight: 700; color: var(--ink); }
 .rank span { margin-left: 8px; font-weight: 400; color: var(--ink-3); }
+
+/* 보유한 기록의 탐색은 날짜별 페이지 안에서만 제공한다. */
+.archive-filter[hidden], .day[hidden], .day li[hidden], .read-restore[hidden] { display: none; }
+.archive-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-block: 12px; }
+.archive-filter label { display: grid; gap: 4px; font-size: var(--fs-s); min-width: 0; }
+.archive-filter label:first-child { flex: 1 1 170px; }
+.archive-filter input, .archive-filter select, .archive-filter button {
+  min-height: 44px; max-width: 100%; min-width: 0; color: var(--ink); font: inherit; padding: 0 10px;
+  border: 1px solid var(--line); border-radius: 4px; background: transparent;
+}
+.archive-filter [role="status"] { flex: 1 0 100%; font-size: var(--fs-s); color: var(--ink-2); }
+.archive-filter [role="status"]:empty { display: none; }
+.read-restore { margin: 12px 0 0; }
+.carried-mark { color: var(--ink-2); }

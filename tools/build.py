@@ -745,10 +745,10 @@ def render_quick(day):
             '<h2 id="quick-title">주요 뉴스</h2><ol>%s</ol></section>' % lis)
 
 
-def item_meta(item, day):
+def item_meta(item, day, carried=False):
     """기사 제목 아래 작은 글자 한 줄: 진행(진전·보완), 사건 날짜(브리핑 날짜와 다를 때),
     근거 문구(basis). '신규'는 대부분이라 표시하지 않는다. 포괄적인 '검증 완료' 같은 표시는 만들지 않는다."""
-    parts = []
+    parts = ['<span class="carried-mark">지난 기사</span>'] if carried else []
     if item.get("status") in SHOWN_STATUS:
         parts.append('<span class="st">%s</span>' % item["status"])
     if item["date"] != day["date"]:
@@ -769,7 +769,7 @@ def render_follows(item, index, days_prefix):
             % (days_prefix, fol["date"], esc(fol["id"]), short_date(fol["date"]), inline(title)))
 
 
-def row(href, title, meta="", line="", rid=""):
+def row(href, title, meta="", line="", rid="", section=""):
     """다른 페이지로 가는 줄 하나: 작은 머리글(meta, 이미 만든 HTML), 제목, 한 줄. 사이트의 모든 목록이 이 모양이다."""
     parts = []
     if meta:
@@ -778,6 +778,8 @@ def row(href, title, meta="", line="", rid=""):
     if line:
         parts.append('<span class="line">%s</span>' % inline(line))
     attr = ' id="%s"' % esc(rid) if rid else ""
+    if section:
+        attr += ' data-sec="%s"' % esc(section)
     return '<li%s><a href="%s">%s</a></li>' % (attr, href, "".join(parts))
 
 
@@ -841,7 +843,7 @@ def render_story(item, href, day, index, days_prefix, lead=False, key_date=""):
     제목은 기사 페이지(공유·검색용 주소)로 가는 링크다. 대표 기사(lead_ref)는 제목을 더 크게 쓴다 (class lead).
     목록용 한 줄(teaser)은 본문과 겹쳐서 넣지 않는다."""
     return ('<article class="item%s" id="%s"><h3><a href="%s">%s</a></h3>%s%s%s</article>'
-            % (" lead" if lead else "", esc(item["id"]), href, inline(item["title"]), item_meta(item, day),
+            % (" lead" if lead else "", esc(item["id"]), href, inline(item["title"]), item_meta(item, day, carried=bool(key_date)),
                article_body(item, level=4, before_sources=render_follows(item, index, days_prefix)),
                readmark("%s/%s" % (key_date or day["date"], item["id"]))))
 
@@ -1151,6 +1153,7 @@ def wrap_page(site, pages, *, title, description, prefix, path, content,
         "css": prefix + "assets/style.css",
         "js": prefix + "assets/read.js",
         "js2": prefix + "assets/slides.js",
+        "archive_script": '<script src="%sassets/archive.js" defer></script>' % prefix if path == "/news/" else "",
         "home": prefix + "index.html",
         "brand": inline(site["brand"]),
         "toplinks": "".join(toplink(*m) for m in menu),
@@ -1246,11 +1249,11 @@ def render_archive_day(day):
     날짜·판과 대표 제목은 그날 브리핑으로, 기사 줄은 기사 페이지로 간다. 기사 전문과 주요 뉴스는 다시 싣지 않는다."""
     d = day["date"]
     hid = "h-day-%s" % d
-    lines = [row("%s/%s/index.html" % (d, esc(i["id"])), i["title"], meta=inline(s["title"]))
+    lines = [row("%s/%s/index.html" % (d, esc(i["id"])), i["title"], meta=inline(s["title"]), section=s["id"])
              for s in visible_sections(day) for i in ordered_items(s)]
     for _, s, i in earlier_items(day):
         lines.append(row("%s/%s/index.html" % (d, esc(i["id"])), i["title"],
-                         meta=inline(s["title"])))
+                         meta=inline(s["title"]), section=s["id"]))
     return ('<section class="day" id="day-%s" aria-labelledby="%s">'
             '<p class="dateline">%s</p>'
             '<h2 id="%s"><a href="%s/index.html">%s</a></h2><p class="summary">%s</p>%s</section>'
@@ -1261,9 +1264,18 @@ def render_archive_day(day):
 def render_archive(days, site, pages):
     """날짜별 브리핑. 날마다의 브리핑(헤드라인, 요약, 기사 목록)을 최신순으로 한 페이지에 쌓는다."""
     body = "\n".join(render_archive_day(d) for d in days)
+    sections = {}
+    for day in reversed(days):
+        for sec, _ in list(all_items(day)) + [(sec, item) for _, sec, item in earlier_items(day)]:
+            sections[sec["id"]] = sec["title"]
+    options = "".join('<option value="%s">%s</option>' % (esc(key), esc(title)) for key, title in sections.items())
+    filters = ('<form id="archive-filter" class="archive-filter" hidden>'
+               '<label>기사 제목 <input type="search" name="q" maxlength="100" placeholder="예: 위례 의왕"></label>'
+               '<label>분야 <select name="section"><option value="">전체 분야</option>%s</select></label>'
+               '<button type="reset">초기화</button><p role="status" aria-atomic="true"></p></form>') % options
     return wrap_page(site, pages, title="%s | %s" % (NEWS_TITLE, site["title"]),
                      description="%s의 날짜별 브리핑. 날마다 대표 제목과 요약, 실린 기사를 최신순으로 모았다" % site["title"],
-                     prefix="../", path="/news/", content=_title_page(NEWS_TITLE, body, render_date_picker(days, None, "")),
+                     prefix="../", path="/news/", content=_title_page(NEWS_TITLE, body, render_date_picker(days, None, "") + filters),
                      current="news",
                      trail=[(HOME_LABEL, "../index.html"), (NEWS_LABEL, None)])
 

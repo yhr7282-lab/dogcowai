@@ -1,7 +1,7 @@
 /* 기사 맨 아래 '읽음' 체크 칸 (2026-10-25 사용자 결정).
    체크한 기사는 이 브라우저에만 기억한다(localStorage, 다른 기기와 공유되지 않는다).
    홈(main[data-hide-read])에서는 체크한 기사를 숨기고, 기사가 모두 숨은 분야와 주요 뉴스 줄도 숨긴다.
-   맨 아래 버튼으로 숨긴 기사를 다시 보거나 체크를 풀 수 있다. 날짜별 브리핑과 기사 페이지는 숨기지 않는다. */
+   목록 위 버튼으로 숨긴 기사를 다시 보거나 체크를 풀 수 있다. 날짜별 브리핑과 기사 페이지는 숨기지 않는다. */
 (function () {
   var KEY = "dogcowai-read";
   var KEEP_MS = 120 * 24 * 3600 * 1000;
@@ -40,19 +40,23 @@
       });
       quick.classList.toggle("is-read", !quick.querySelector("li:not(.is-read)"));
     }
-    if (!restore) {
+    if (!restore && hidden > 0) {
       restore = document.createElement("p");
       restore.className = "read-restore";
-      restore.innerHTML = '<button type="button"></button>';
-      main.querySelector(".body").appendChild(restore);
+      var button = document.createElement("button");
+      button.type = "button";
+      restore.appendChild(button);
+      main.querySelector(".lead").appendChild(restore);
       restore.firstChild.addEventListener("click", function () {
         main.classList.toggle("show-read");
         refresh();
       });
     }
-    restore.hidden = hidden === 0;
-    restore.firstChild.textContent = main.classList.contains("show-read")
-      ? "읽은 기사 다시 숨기기" : "읽은 기사 " + hidden + "건 다시 보기";
+    if (restore) {
+      restore.hidden = hidden === 0;
+      restore.firstChild.textContent = main.classList.contains("show-read")
+        ? "읽은 기사 다시 숨기기" : "읽은 기사 " + hidden + "건 다시 보기";
+    }
     document.dispatchEvent(new Event("dogcowai:read"));
   }
 

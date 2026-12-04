@@ -243,7 +243,7 @@ class BuildOutputTests(SiteCase):
                 self.assertNotIn(absent, html, (rel, absent))
             scripts = re.findall(r"<script\b[^>]*>", html)
             # 예외는 읽음 체크 칸(assets/read.js, 2026-10-25 사용자 요청) 하나다
-            self.assertTrue(all('type="application/ld+json"' in s or s.endswith(('assets/read.js" defer>', 'assets/slides.js" defer>'))
+            self.assertTrue(all('type="application/ld+json"' in s or s.endswith(('assets/read.js" defer>', 'assets/slides.js" defer>')) or (rel == 'news/index.html' and s.endswith('assets/archive.js" defer>'))
                                 for s in scripts), (rel, scripts))
 
     def test_footer_links_the_fixed_pages_and_the_feed_but_not_the_menu_again(self):

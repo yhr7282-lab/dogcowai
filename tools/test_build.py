@@ -63,6 +63,18 @@ def make_day(date="2026-10-13", **over):
     return day
 
 
+class HTTPSMigrationTests(unittest.TestCase):
+    def test_atom_links_can_migrate_without_changing_ids_or_stamps(self):
+        import xml.etree.ElementTree as XML
+        legacy = dict(SITE)
+        migrated = dict(SITE, base_url="https://example.test", atom_id_base=legacy["base_url"])
+        before = XML.fromstring(build.render_feed(legacy, [make_day()]))
+        after = XML.fromstring(build.render_feed(migrated, [make_day()]))
+        for tag in ("id", "updated"):
+            self.assertEqual([x.text for x in before.findall(".//{*}" + tag)], [x.text for x in after.findall(".//{*}" + tag)])
+        self.assertTrue(all(x.get("href").startswith("https://") for x in after.findall(".//{*}link")))
+
+
 class InlineTests(unittest.TestCase):
     def test_escapes_html_and_applies_markup(self):
         out = build.inline("<script>x</script> **굵게** {{down:-5%}} {{up:+1%}} A&B")

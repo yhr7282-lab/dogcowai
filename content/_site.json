@@ -21,7 +21,8 @@
     "매입가",
     "주담대"
   ],
-  "base_url": "http://dogcowai.com",
+  "base_url": "https://dogcowai.com",
+  "atom_id_base": "http://dogcowai.com",
   "require_sources_from": "2026-10-13",
   "market_max_age_days": 4,
   "v2_from": "2026-10-24",

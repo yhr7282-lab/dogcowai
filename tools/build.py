@@ -290,6 +290,8 @@ def load_site(root):
     for key in ("brand", "title", "base_url"):
         if not site.get(key):
             raise BuildError("_site.json: 필수 항목 '%s' 가 없습니다" % key)
+    if "atom_id_base" in site and (not isinstance(site["atom_id_base"], str) or not re.fullmatch(r"https?://[A-Za-z0-9.-]+(?::[0-9]+)?", site["atom_id_base"])):
+        raise BuildError("_site.json: atom_id_base 은 http(s)://도메인 형식이어야 합니다")
     if not re.match(r"^https?://[^/]+$", site["base_url"]):
         raise BuildError("_site.json: base_url 은 http(s)://도메인 형식이어야 합니다 (끝에 / 없음)")
     site.setdefault("description", "")
@@ -1326,16 +1328,19 @@ def entry_summary(day):
 
 
 def render_feed(site, days):
+    id_base = site.get("atom_id_base", site["base_url"])  # Atom IDs persist across HTTP → HTTPS.
+
     def entry(d):
         url = "%s/news/%s/" % (site["base_url"], d["date"])
+        entry_id = "%s/news/%s/" % (id_base, d["date"])
         return ("<entry><title>%s</title><link href=\"%s\"/><id>%s</id><updated>%s</updated>"
                 "<summary>%s</summary></entry>\n"
-                % (esc(plain(d["headline"])), url, url, entry_updated(d).isoformat(), esc(entry_summary(d))))
+                % (esc(plain(d["headline"])), esc(url), esc(entry_id), entry_updated(d).isoformat(), esc(entry_summary(d))))
     updated = max(entry_updated(d) for d in days[:30]).isoformat()
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<feed xmlns="http://www.w3.org/2005/Atom">\n'
             "<title>%s</title><link href=\"%s/\"/><link rel=\"self\" href=\"%s/feed.xml\"/>"
             "<id>%s/</id><updated>%s</updated><author><name>%s</name></author>\n%s</feed>\n"
-            % (esc(site["title"]), site["base_url"], site["base_url"], site["base_url"], updated,
+            % (esc(site["title"]), esc(site["base_url"]), esc(site["base_url"]), esc(id_base), updated,
                esc(site["title"]), "".join(entry(d) for d in days[:30])))
 
 

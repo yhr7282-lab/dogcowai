@@ -144,6 +144,24 @@ class EditionCheckTests(unittest.TestCase):
         self.dec["fake-event-a"] = {"id": "fake-missing"}
         self.assert_problem("조용한 누락")
 
+    def test_typed_existing_and_deferred_are_verified(self):
+        self.src["decisions_schema"] = 2
+        self.src["candidates"][2]["source_status"] = "unavailable"
+        keys = list(self.dec)
+        from datetime import date, timedelta
+        earlier_date = (date.fromisoformat(self.ED[:10]) - timedelta(days=1)).isoformat()
+        orig_id = self.dec[keys[1]]["id"]
+        target = self.root / "content" / (earlier_date + ".json")
+        target.write_text(json.dumps({"sections": [{"items": [{"id": orig_id}]}]}))
+        self.dec[keys[1]] = {"existing": earlier_date + "/" + orig_id}
+        self.dec[keys[2]] = {"deferred": {"code": "source_unavailable", "reason": "가상 출처 접근 불가"}}
+        problems, summary = self.run_check()
+        self.assertEqual(problems, [])
+        self.assertEqual((summary["included"], summary["existing"], summary["deferred"]), (1, 1, 1))
+        self.dec[keys[1]] = {"existing": earlier_date + "/missing"}
+        problems, _ = self.run_check()
+        self.assertTrue(problems)
+
     def test_exclusion_needs_a_reason(self):
         self.dec["fake-event-c"] = {"excluded": " "}
         self.assert_problem("제외 사유")

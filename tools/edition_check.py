@@ -60,7 +60,7 @@ def _published_ids(day):
     return ids
 
 
-def check(state_dir, edition, root=ROOT_DIR):
+def check(state_dir, edition, root=ROOT_DIR, *, strict=False, built=False, keymap_path=None):
     """문제 목록과 요약(dict)을 돌려준다. 문제가 없으면 목록이 비어 있다."""
     problems = []
     m = EDITION_ID.match(edition or "")
@@ -68,6 +68,12 @@ def check(state_dir, edition, root=ROOT_DIR):
         return ["판 ID 형식이 YYYY-MM-DD-AM/PM 이 아닙니다"], {}
     date, slot = m.group(1), m.group(2)
     state_dir = Path(state_dir)
+    root = Path(root)
+    if state_dir.resolve().is_relative_to(root.resolve()):
+        return ["회차 검사 자료는 공개 저장소 밖에 있어야 합니다"], {}
+    keymap = _load(keymap_path, problems) if keymap_path else {}
+    if not isinstance(keymap, dict):
+        return ["사건 키 대응표는 객체여야 합니다"], {}
     src = _load(state_dir / "source.json", problems)
     dec = _load(state_dir / "decisions.json", problems)
     day = _load(Path(root) / "content" / ("%s.json" % date), problems)
@@ -131,6 +137,22 @@ def check(state_dir, edition, root=ROOT_DIR):
         except (TypeError, ValueError):
             problems.append("source.json: %s(%s).event_date 는 YYYY-MM-DD 여야 합니다" % (where, key))
 
+    bykey = {c["key"]: c for c in cands if isinstance(c, dict) and isinstance(c.get("key"), str)}
+    typed = strict or src.get("decisions_schema") == 2
+
+    def target(actual_date, article, key):
+        if not isinstance(article, str) or not KEY.fullmatch(article):
+            problems.append("decisions.json: %s 기사 id 형식 오류" % key)
+            return
+        payload = day if actual_date == date else _load(root / "content" / (actual_date + ".json"), problems)
+        if payload is None:
+            return
+        withdrawn = {w.get("id") for w in (payload.get("withdrawn") or [])}
+        if article not in _published_ids(payload) or article in withdrawn:
+            problems.append("decisions.json: %s 의 기사 id 가 %s.json 에 없습니다 (조용한 누락 또는 철회)" % (key, actual_date))
+        elif built and not (root / "news" / actual_date / article / "index.html").is_file():
+            problems.append("decisions.json: %s 의 생성 기사 페이지가 없습니다" % key)
+
     # ---- 결정: 후보마다 정확히 하나
     if not isinstance(dec, dict):
         problems.append("decisions.json: {키: 결정} 형태여야 합니다")
@@ -141,23 +163,54 @@ def check(state_dir, edition, root=ROOT_DIR):
         problems.append("decisions.json: 결정이 없는 후보 %d건: %s" % (len(missing), ", ".join(missing)))
     if extra:
         problems.append("decisions.json: 후보에 없는 키 %d건: %s" % (len(extra), ", ".join(extra)))
-    published = _published_ids(day)
-    included, excluded = [], []
+    included, excluded, existing, deferred = [], [], [], []
+    used_targets = set()
     for key in keys:
         d = dec.get(key)
-        if d is None:
-            continue
-        if not isinstance(d, dict) or (("id" in d) == ("excluded" in d)):
-            problems.append("decisions.json: %s 는 id 또는 excluded 중 하나만 있어야 합니다" % key)
+        if not isinstance(d, dict) or len(d) != 1 or next(iter(d), "") not in ("id", "existing", "deferred", "excluded"):
+            problems.append("decisions.json: %s 에 정확히 한 결정이 필요합니다" % key)
             continue
         if "id" in d:
-            if d["id"] not in published:
-                problems.append("decisions.json: %s 의 기사 id 가 %s.json 에 없습니다 (조용한 누락)" % (key, date))
+            article = d["id"]
+            target(date, article, key)
+            if isinstance(article, str) and (date, article) in used_targets:
+                problems.append("decisions.json: %s 의 기사 연결이 중복됩니다" % key)
+            if isinstance(article, str):
+                used_targets.add((date, article))
             included.append(key)
+        elif "existing" in d:
+            x = d["existing"]
+            if not isinstance(x, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}/[a-z0-9][a-z0-9-]{0,79}", x):
+                problems.append("decisions.json: %s 기존 주소 형식 오류" % key)
+            else:
+                past, article = x.split("/")
+                try:
+                    valid_date = datetime.date.fromisoformat(past) <= datetime.date.fromisoformat(date)
+                except ValueError:
+                    valid_date = False
+                if not valid_date:
+                    problems.append("decisions.json: %s 기존 주소 날짜 오류" % key)
+                elif keymap_path and {"date": past, "id": article} not in keymap.get(key, []):
+                    problems.append("decisions.json: %s 기존 주소가 사건 키 대응표와 다릅니다" % key)
+                elif (past, article) in used_targets:
+                    problems.append("decisions.json: %s 의 기사 연결이 중복됩니다" % key)
+                else:
+                    target(past, article, key)
+                    used_targets.add((past, article))
+            existing.append(key)
+        elif "deferred" in d:
+            x = d["deferred"]
+            accepted = {"source_unavailable", "awaiting_confirmation", "out_of_scope", "duplicate_no_change"}
+            if (not isinstance(x, dict) or not isinstance(x.get("code"), str) or x["code"] not in accepted
+                    or not isinstance(x.get("reason"), str) or not 0 < len(x["reason"].strip()) <= REASON_MAX):
+                problems.append("decisions.json: %s 보류 코드·사유 형식 오류" % key)
+            elif x["code"] == "source_unavailable" and bykey[key].get("source_status") != "unavailable":
+                problems.append("decisions.json: %s 원문 접근 상태 기록이 없습니다" % key)
+            deferred.append(key)
         else:
             reason = d["excluded"]
-            if not isinstance(reason, str) or not reason.strip() or len(reason) > REASON_MAX:
-                problems.append("decisions.json: %s 의 제외 사유가 비었거나 너무 깁니다" % key)
+            if typed or not isinstance(reason, str) or not 0 < len(reason.strip()) <= REASON_MAX:
+                problems.append("decisions.json: %s 제외 사유가 비었거나 이 판에서 레거시 형식은 유효하지 않습니다" % key)
             excluded.append(key)
 
     # ---- 내용 파일의 판 이름
@@ -165,9 +218,9 @@ def check(state_dir, edition, root=ROOT_DIR):
         problems.append("%s.json: edition 이 %s 판 이름(%s)과 맞지 않습니다" % (date, slot, "/".join(EDITION_NAME[slot])))
 
     summary = {"edition": edition, "revision": rev, "candidates": len(keys),
-               "included": len(included), "excluded": len(excluded)}
-    if not problems and len(keys) != len(included) + len(excluded):
-        problems.append("후보 수(%d) ≠ 반영(%d) + 제외(%d)" % (len(keys), len(included), len(excluded)))
+               "included": len(included), "excluded": len(excluded), "existing": len(existing), "deferred": len(deferred)}
+    if not problems and len(keys) != len(included) + len(existing) + len(deferred) + len(excluded):
+        problems.append("후보 수와 반영·기존·보류·레거시 건수 합계가 다릅니다")
     return problems, summary
 
 
@@ -176,14 +229,17 @@ def main(argv=None):
     ap.add_argument("--state", required=True, help="회차 폴더 (source.json, decisions.json)")
     ap.add_argument("--edition", required=True, help="판 ID (YYYY-MM-DD-AM/PM)")
     ap.add_argument("--root", default=str(ROOT_DIR), help="저장소 루트")
+    ap.add_argument("--strict", action="store_true", help="새 판의 세 가지 결정 형식만 허용")
+    ap.add_argument("--built", action="store_true", help="생성한 개별 기사 페이지까지 확인")
+    ap.add_argument("--keymap", help="공개 저장소 바깥에 있는 검증된 사건 키 대응표")
     args = ap.parse_args(argv)
-    problems, summary = check(args.state, args.edition, Path(args.root))
+    problems, summary = check(args.state, args.edition, Path(args.root), strict=args.strict, built=args.built, keymap_path=args.keymap)
     if problems:
         print("회차 검사 실패 (게시하지 않음):", file=sys.stderr)
         for p in problems:
             print("  " + p, file=sys.stderr)
         return 1
-    print("회차 검사 통과: 판 %(edition)s 개정 %(revision)s · 후보 %(candidates)d = 반영 %(included)d + 제외 %(excluded)d"
+    print("회차 검사 통과: 판 %(edition)s 개정 %(revision)s · 후보 %(candidates)d = 이번 반영 %(included)d + 기존 연결 %(existing)d + 보류 %(deferred)d + 레거시 제외 %(excluded)d"
           % summary)
     return 0
 

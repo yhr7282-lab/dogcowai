@@ -79,6 +79,8 @@ def check(state_dir, edition, root=ROOT_DIR, *, strict=False, built=False, keyma
     day = _load(Path(root) / "content" / ("%s.json" % date), problems)
     if problems:
         return problems, {}
+    if not isinstance(src, dict) or not isinstance(day, dict):
+        return ["회차 자료 또는 기사 날짜 파일 형식 오류"], {}
 
     # ---- 판 정보와 표지
     if src.get("edition") != edition:
@@ -190,7 +192,7 @@ def check(state_dir, edition, root=ROOT_DIR, *, strict=False, built=False, keyma
                     valid_date = False
                 if not valid_date:
                     problems.append("decisions.json: %s 기존 주소 날짜 오류" % key)
-                elif keymap_path and {"date": past, "id": article} not in keymap.get(key, []):
+                elif keymap_path and {"date": past, "id": article} not in (keymap.get(key) if isinstance(keymap.get(key), list) else []):
                     problems.append("decisions.json: %s 기존 주소가 사건 키 대응표와 다릅니다" % key)
                 elif (past, article) in used_targets:
                     problems.append("decisions.json: %s 의 기사 연결이 중복됩니다" % key)

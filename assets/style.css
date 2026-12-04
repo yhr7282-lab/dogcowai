@@ -197,7 +197,7 @@ a:hover { color: var(--link-strong); text-decoration: underline; text-underline-
 .rows .line { display: block; margin-top: 2px; font-size: var(--fs-m); line-height: 1.65; color: var(--ink-2); }
 
 /* ---- 맨 위 시장 지표 12개: 이름 / 값 / 등락 / 작은 흐름 선 / 시각.
-   좁은 화면은 6개(3칸×2줄)씩 두 쪽을 옆으로 넘기고 다음 쪽이 조금 보인다. 768px부터는 12개가 한 번에 (6칸×2줄).
+   좁은 화면은 한 줄로 옆으로 넘기며 다음 칸을 일부 보여 준다. 768px부터는 12개가 한 번에 (6칸×2줄).
    흐름 선의 점선은 전 거래일 종가다. 색은 등락 색만 쓴다. ---- */
 .ticker { max-width: var(--wrap); margin-inline: auto; padding: 8px var(--gutter) 0; font-variant-numeric: tabular-nums; }
 /* position: relative — 칸 안의 화면 낭독용 글자(.sr)가 이 칸 안에서 잘리게 한다. 없으면 화면 밖 둘째 쪽의
@@ -207,8 +207,8 @@ a:hover { color: var(--link-strong); text-decoration: underline; text-underline-
   overscroll-behavior-x: contain; scrollbar-width: none;
 }
 .tk-pages::-webkit-scrollbar { display: none; }
-.tk-page { flex: 0 0 90%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; scroll-snap-align: start; }
-.tk { display: flex; flex-direction: column; min-width: 0; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
+.tk-page { flex: none; display: flex; column-gap: 12px; }
+.tk { flex: 0 0 clamp(86px, 25vw, 132px); width: clamp(86px, 25vw, 132px); scroll-snap-align: start; display: flex; flex-direction: column; min-width: 0; padding: 8px 0 10px; border-bottom: 1px solid var(--line); }
 .tk-n { font-size: var(--fs-s); font-weight: 600; line-height: 1.35; color: var(--ink-2); }
 .tk-v { margin-top: 2px; font-size: clamp(15px, 4.4vw, 19px); font-weight: 700; line-height: 1.3; letter-spacing: -0.01em; color: var(--ink); white-space: nowrap; }
 .tk-c { font-size: 13px; font-weight: 600; line-height: 1.4; }
@@ -220,10 +220,13 @@ a:hover { color: var(--link-strong); text-decoration: underline; text-underline-
 .tk-s polyline { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
 .tk-s line { stroke: var(--ink-3); stroke-width: 1; stroke-dasharray: 2 3; opacity: 0.6; vector-effect: non-scaling-stroke; }
 .tk-t { margin-top: 4px; font-size: 13px; line-height: 1.4; color: var(--ink-3); white-space: nowrap; }
+.tk-hint { display: block; margin-top: 2px; }
 .tk-src { margin-top: 8px; font-size: 13px; line-height: 1.5; color: var(--ink-3); }
 @media (min-width: 768px) {
   .tk-pages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; overflow: visible; }
-  .tk-page { flex: none; }
+  .tk-page { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tk { width: auto; }
+  .tk-hint { display: none; }
   .tk-v { font-size: clamp(15px, 2.15vw, 20px); }
 }
 @media (min-width: 1080px) {

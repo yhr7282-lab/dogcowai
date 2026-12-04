@@ -64,6 +64,11 @@ def make_day(date="2026-10-13", **over):
 
 
 class HTTPSMigrationTests(unittest.TestCase):
+    def test_production_origin_and_historic_atom_ids_are_stable(self):
+        cfg = json.loads((TOOLS.parent / "content" / "_site.json").read_text(encoding="utf-8"))
+        self.assertEqual(cfg["base_url"], "https://dogcowai.com")
+        self.assertEqual(cfg["atom_id_base"], "http://dogcowai.com")
+
     def test_atom_links_can_migrate_without_changing_ids_or_stamps(self):
         import xml.etree.ElementTree as XML
         legacy = dict(SITE)
@@ -1439,6 +1444,7 @@ class NewsV2Tests(SiteCase):
         ticker = page[page.index('class="ticker"'):page.index("</section>", page.index('class="ticker"'))]
         self.assertEqual(ticker.count('<ul class="tk-page">'), 2)
         self.assertEqual(ticker.count('<li class="tk '), 12)
+        self.assertIn('tk-hint', ticker)
         first = ticker[ticker.index('<li class="tk '):ticker.index("</li>")]
         for needle in ('class="tk up"', '<span class="tk-n">가상지표0</span>', '<span class="tk-v">1,000.00</span>',
                        '<span class="sr">상승 </span>+1.00 <span class="tk-r">(+0.10%)</span>',

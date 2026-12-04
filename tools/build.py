@@ -711,7 +711,7 @@ def _sparkline(points, base):
 
 
 def render_ticker(day):
-    """맨 위 시장 지표: 정해진 12개, 좁은 화면에서는 6개씩 두 쪽(옆으로 넘김), 넓은 화면에서는 한 줄에 다 보인다.
+    """맨 위 시장 지표: 정해진 12개, 좁은 화면에서는 한 줄 가로 넘김, 넓은 화면에서는 두 줄이다.
     값은 제작 시점에 가져온 것이고, 칸마다 그 값의 시각(장마감이면 거래일)을 적는다."""
     ind = day.get("indicators")
     if not ind:
@@ -729,7 +729,7 @@ def render_ticker(day):
     at = datetime.datetime.fromisoformat(ind["as_of"]).astimezone(KST)
     return ('<section class="ticker" aria-labelledby="ticker-title"><h2 id="ticker-title" class="sr">시장 지표</h2>'
             '<div class="tk-pages" role="region" aria-label="시장 지표, 옆으로 넘겨 보기" tabindex="0">%s</div>'
-            '<p class="tk-src">%d월 %d일 %02d:%02d 기준 · 자료: %s</p></section>'
+            '<p class="tk-src">%d월 %d일 %02d:%02d 기준 · 자료: %s<span class="tk-hint">옆으로 밀어 12개 지표 보기 →</span></p></section>'
             % (pages, at.month, at.day, at.hour, at.minute, esc(ind.get("source") or "")))
 
 

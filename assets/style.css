@@ -345,3 +345,8 @@ main:not(.show-read) .is-read { display: none; }
 .archive-filter [role="status"]:empty { display: none; }
 .read-restore { margin: 12px 0 0; }
 .carried-mark { color: var(--ink-2); }
+
+/* Optional analytics choice stays in the footer, with no popup or counter. */
+footer .analytics-choice { margin: .55rem 0; font-size: .875rem; }
+footer .analytics-choice summary { cursor: pointer; display: list-item; }
+footer .analytics-choice button { font: inherit; padding: .35em .6em; cursor: pointer; }

@@ -1055,13 +1055,21 @@ def _title_page(title, body, lead=""):
             '<h1 id="top-title">%s</h1>%s</header></div><div class="body">%s</div></main>' % (title, lead, body))
 
 
-def render_footer(site, pages, prefix):
+def render_footer(site, pages, prefix, analytics=True):
     """맨 아래: 사이트 이름, 고정 페이지(소개 등), RSS, 면책 문구. 상단 메뉴는 되풀이하지 않는다."""
     meta = "".join("<span>%s</span>" % inline(m) for m in site["footer_meta"])
     meta += "".join('<a href="%s%s/index.html">%s</a>' % (prefix, p["slug"], inline(p.get("nav") or p["title"]))
                     for p in pages)
     meta += '<a href="%sfeed.xml">RSS</a>' % prefix
+    meta += '<a href="%sprivacy/index.html">개인정보 처리방침</a>' % prefix
     parts = ['<p class="meta">%s</p>' % meta]
+    if analytics:
+        parts.append('<details class="analytics-choice" data-site-analytics>'
+                 '<summary>방문 통계 설정</summary>'
+                 '<p>동의하면 Google Analytics로 페이지 조회와 유입 경로 등 기본 방문 통계를 집계합니다. 거부해도 모든 기사를 볼 수 있습니다.</p>'
+                 '<button type="button" data-analytics-allow>분석 허용</button> '
+                 '<button type="button" data-analytics-reject>허용 안 함</button>'
+                 '<p role="status">방문 통계 수집은 기본으로 꺼져 있습니다.</p></details>')
     if site["disclaimer"]:
         parts.append("<p>%s</p>" % inline(site["disclaimer"]))
     return "\n".join(parts)
@@ -1153,12 +1161,15 @@ def wrap_page(site, pages, *, title, description, prefix, path, content,
         "css": prefix + "assets/style.css",
         "js": prefix + "assets/read.js",
         "js2": prefix + "assets/slides.js",
+        "analytics_script": '<script src="%sassets/analytics-choice.js" defer></script>' % prefix
+                            if not noindex and site["base_url"] == "https://dogcowai.com" else '',
         "archive_script": '<script src="%sassets/archive.js" defer></script>' % prefix if path == "/news/" else "",
         "home": prefix + "index.html",
         "brand": inline(site["brand"]),
         "toplinks": "".join(toplink(*m) for m in menu),
         "content": content,
-        "footer": render_footer(site, pages, prefix),
+        "footer": render_footer(site, pages, prefix,
+                                analytics=not noindex and site["base_url"] == "https://dogcowai.com"),
         "tagline": '<p class="tagline">%s</p>' % inline(site["tagline"]) if tagline and site.get("tagline") else "",
     }
     template = TEMPLATE.read_text(encoding="utf-8")
@@ -1517,6 +1528,23 @@ def build(root, out=None, check_only=False):
                 edition_view(day, group), sec, item, site, pages, index)
     for page in pages:
         outputs["%s/index.html" % page["slug"]] = render_static(page, site, pages)
+    outputs["privacy/index.html"] = wrap_page(
+        site, pages, title="개인정보 처리방침 | 다섯 시 경제",
+        description="방문 통계 처리와 선택 방법", prefix="../", path="/privacy/",
+        content=_title_page("개인정보 처리방침", (
+            '<h2>방문 통계</h2><p>다섯 시 경제는 사이트 개선을 위해 동의한 방문에 한해 표준 Google Analytics 4로 '
+            '방문과 페이지 조회, 유입 경로를 집계합니다. Google에 전송되는 항목에는 페이지 주소와 제목, '
+            '유입 도메인, 방문 시각과 이용 시간, 브라우저·기기 정보와 방문 측정용 쿠키 식별자가 포함될 수 있습니다. '
+            '이름·연락처나 임의의 주소 매개변수는 보내지 않으며, GA4는 개별 IP 주소를 저장하지 않습니다.</p>'
+            '<h2>처리 및 보관</h2><p>분석 서비스는 Google LLC가 제공합니다. 분석 허용 시 전송되고, 통계 제공을 위해 미국 소재 Google LLC 등 Google의 인프라로 HTTPS 전송될 수 있습니다. '
+            '광고 개인화·Google 신호·선택적 데이터 공유는 사용하지 않으며, 분석 보고서는 공개하지 않습니다. '
+            '방문 측정용 쿠키는 설정일로부터 최대 약 2개월 유지됩니다. 세부 이벤트·사용자 데이터의 GA4 보관 설정은 2개월이고, 집계 보고서는 이 설정과 별개입니다. Google의 처리 및 문의 안내는 '
+            '<a href="https://policies.google.com/technologies/partner-sites?hl=ko">Google의 파트너 사이트 데이터 처리 안내</a>에서 확인할 수 있습니다.</p>'
+            '<h2>거부·철회 방법</h2><p>하단 ‘방문 통계 설정’에서 거부하거나 허용을 철회할 수 있습니다. '
+            '브라우저에서 사이트 쿠키를 지우거나 차단할 수도 있습니다. 허용하지 않아도 기사 열람은 그대로 가능합니다.</p>'
+            '<h2>개인정보 문의</h2><p><a href="https://www.instagram.com/5si.economy/">다섯 시 경제 운영 계정</a>의 메시지로 문의해 주세요. '
+            '공개 댓글에 개인정보를 남기지 마세요.</p>'
+        )))
     public = [rel for rel in outputs]
     for day in days:  # 철회 안내 페이지는 검색 목록(sitemap)에 넣지 않는다
         for w in day.get("withdrawn") or []:

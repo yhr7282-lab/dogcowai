@@ -13,7 +13,7 @@ import build
 
 HOST = "https://dogcowai.com"
 BRANCH = "pages-public"
-ASSETS = ("archive.js", "favicon.svg", "read.js", "slides.js", "style.css")
+ASSETS = ("analytics-choice.js", "archive.js", "favicon.svg", "read.js", "slides.js", "style.css")
 FIXED = {"index.html", "404.html", "feed.xml", "sitemap.xml", "robots.txt"}
 CREDENTIAL = ["-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential"]
 NEWS_PATH = re.compile(r"news/\d{4}-\d{2}-\d{2}/(?:[a-z0-9][a-z0-9-]*/)?index\.html\Z")
